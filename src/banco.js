@@ -292,7 +292,7 @@ class Banco {
         FROM turnos t JOIN usuarios u ON u.id=t.aberto_por LEFT JOIN usuarios f ON f.id=t.fechado_por JOIN vw_fechamento_turno v ON v.turno_id=t.id WHERE t.data_movimento=? ORDER BY t.id`, dia),
       movs: this.todos('SELECT c.tipo,c.valor_centavos valor,c.motivo,u.nome quem FROM caixa_movimentos c JOIN turnos t ON t.id=c.turno_id JOIN usuarios u ON u.id=c.usuario_id WHERE t.data_movimento=? ORDER BY c.id', dia),
       vendas: this.todos(`SELECT v.id, v.finalizada_em||'Z' hora, m.numero mesa, t.total_centavos total, v.status, v.motivo_cancelamento motivo,
-          (SELECT group_concat(q||' '||n, ', ') FROM (SELECT SUM(i.quantidade) q, i.nome_produto n FROM venda_itens i WHERE i.venda_id=v.id AND i.cancelado_em IS NULL GROUP BY i.nome_produto)) itens
+          (SELECT group_concat(q||'× '||n, ', ') FROM (SELECT SUM(i.quantidade) q, i.nome_produto n FROM venda_itens i WHERE i.venda_id=v.id AND i.cancelado_em IS NULL GROUP BY i.nome_produto)) itens
         FROM vendas v JOIN vw_venda_totais t ON t.venda_id=v.id LEFT JOIN mesas m ON m.id=v.mesa_id
         WHERE v.id IN (SELECT g.venda_id FROM pagamentos g JOIN turnos x ON x.id=g.turno_id WHERE x.data_movimento=?) AND v.status<>'aberta' ORDER BY v.finalizada_em DESC, v.id DESC`, dia),
       cancelados: this.todos(`SELECT i.nome_produto nome, i.cancelado_em||'Z' hora, i.motivo_cancelamento motivo, u.nome quem, m.numero mesa
