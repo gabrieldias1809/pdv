@@ -301,6 +301,20 @@ class Banco {
     };
   }
 
+  // ---------- celular (chamado só por celular.js, nunca pela tela) ----------
+  donoPorPin(pin) {
+    this.trava('cel'); const u = this.todos("SELECT id,pin_hash FROM usuarios WHERE ativo=1 AND perfil='admin'").find(x => confere(String(pin ?? '').slice(0, 6), x.pin_hash));
+    if (!u) { this.errou('cel'); throw new Aviso('PIN errado. Tente de novo.'); } delete this.erros.cel; return u;
+  }
+  resumoCelular(dia) {
+    const ms = new Map(this.todos('SELECT id,numero FROM mesas').map(m => [m.id, m.numero]));
+    return {
+      bar: this.cfg('nome_bar'), cor: this.cfg('cor_topo'), aberto: !!this.turno(), painel: this.painel(dia),
+      contas: this.todos("SELECT id FROM vendas WHERE status='aberta' ORDER BY id").map(v => { const c = this.conta(v.id); return { mesa: c.mesa ? ms.get(c.mesa) : null, desde: c.desde, falta: c.falta, pago: c.pago, itens: c.itens }; }),
+      estoque: this.todos('SELECT e.nome,e.saldo,e.estoque_minimo AS min FROM vw_estoque e JOIN produtos p ON p.id=e.produto_id WHERE p.ativo=1 ORDER BY e.saldo-e.estoque_minimo, e.nome'),
+    };
+  }
+
   // ---------- backup ----------
   backup() {
     const n = path.join(this.backups, 'pdv_' + carimbo() + '.db'); this.db.prepare('VACUUM INTO ?').run(n);

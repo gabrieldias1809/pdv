@@ -2,21 +2,21 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
-const { Banco, Aviso } = require('./banco.js'), atualizar = require('./atualizar.js');
+const { Banco, Aviso } = require('./banco.js'), atualizar = require('./atualizar.js'), { Celular } = require('./celular.js');
 
 app.commandLine.appendSwitch('disable-component-update'); // a única coisa buscada na internet é a atualização do programa
 const ORIGEM = 'caixa://app', UI = path.join(__dirname, 'ui');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'";
 protocol.registerSchemesAsPrivileged([{ scheme: 'caixa', privileges: { standard: true, secure: true } }]);
-let janela, banco, vivo = false; // vivo: a tela abriu e conversou com o banco
+let janela, banco, celular, vivo = false; // vivo: a tela abriu e conversou com o banco
 const registra = e => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'erros.log'), new Date().toISOString() + ' ' + (e?.stack || e) + '\n'); } catch { /* disco cheio */ } };
 process.on('uncaughtException', registra); process.on('unhandledRejection', registra);
 
 app.on('second-instance', () => { if (janela) { if (janela.isMinimized()) janela.restore(); janela.focus(); } });
 app.whenReady().then(inicia);
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { try { banco?.fechar(); } catch { /* já fechado */ } });
+app.on('will-quit', () => { celular?.descer(); try { banco?.fechar(); } catch { /* já fechado */ } });
 
 function inicia() {
   Menu.setApplicationMenu(null);
@@ -24,6 +24,7 @@ function inicia() {
   catch (e) {
     registra(e); if (!banco) { dialog.showErrorBox('Caixa do Bar', 'Não consegui abrir os dados.\n\n' + e.message + '\n\nOs arquivos estão em:\n' + path.join(app.getPath('userData'), 'dados')); return app.quit(); }
   }
+  celular = new Celular(banco, registra); if (celular.ativo()) celular.subir().catch(registra);
   protocol.handle('caixa', async req => {
     const p = decodeURIComponent(new URL(req.url).pathname);
     const arq = /^\/foto\/[0-9a-f]{16}\.jpg$/.test(p) ? path.join(banco.imagens, path.basename(p)) : path.join(UI, path.normalize(p));
@@ -44,6 +45,10 @@ function inicia() {
 }
 
 const especiais = {
+  async celular(acao) { // ver, ligar, desligar ou trocar o QR code
+    banco.chamar('usuarios'); if (acao === 'ligar') await celular.ligar(); if (acao === 'desligar') await celular.desligar(); if (acao === 'trocar') celular.trocarChave();
+    const s = celular.situacao(); if (acao === 'ligar' && !s.ligado) { registra('celular: ' + s.erro); throw new Aviso('Não consegui ligar o painel. Reinicie o computador e tente de novo.'); } return s;
+  },
   async procurarAtualizacao() { banco.chamar('usuarios'); try { return await atualizar.procurar(); } catch (e) { registra(e); throw new Aviso('Não consegui procurar agora. Confira a internet e tente mais tarde.'); } },
   async atualizarPorArquivo() {
     banco.chamar('usuarios');
@@ -65,6 +70,6 @@ const especiais = {
 };
 ipcMain.handle('caixa', async (ev, nome, args) => {
   if (!ev.senderFrame || !ev.senderFrame.url.startsWith(ORIGEM + '/')) return { erro: 'Pedido recusado.' };
-  try { if (nome === 'estado') { const r = { ...banco.chamar('estado'), versao: global.PDV.versao, atualizacao: atualizar.situacao() }; if (!vivo) { vivo = true; global.PDV.funcionou(); } return { ok: r }; } return { ok: await (Object.hasOwn(especiais, nome) ? especiais[nome]() : banco.chamar(nome, Array.isArray(args) ? args : [])) }; }
+  try { if (nome === 'estado') { const r = { ...banco.chamar('estado'), versao: global.PDV.versao, atualizacao: atualizar.situacao(), celular: !!celular.srv }; if (!vivo) { vivo = true; global.PDV.funcionou(); } return { ok: r }; } return { ok: await (Object.hasOwn(especiais, nome) ? especiais[nome](...(Array.isArray(args) ? args : [])) : banco.chamar(nome, Array.isArray(args) ? args : [])) }; }
   catch (e) { if (e instanceof Aviso) return { erro: e.message }; registra(e); return { erro: 'Algo deu errado e nada foi gravado. Tente de novo.' }; }
 });

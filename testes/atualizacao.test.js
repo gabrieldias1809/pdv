@@ -14,16 +14,16 @@ srv.listen(0, '127.0.0.1', async () => {
     const liga = async () => { limpa(); const a = await _electron.launch({ args: ['--no-sandbox', prog], env }), g = await a.firstWindow(); g.setDefaultTimeout(8000); return [a, g]; }, pede = (g, n, ...x) => g.evaluate(([n, x]) => window.caixa.pedir(n, ...x), [n, x]), troca = (f, a, b) => { const s = fs.readFileSync(f, 'utf8'); A.ok(s.includes(a)); fs.writeFileSync(f, s.replace(a, b)); };
     let [a, g] = await liga(); await g.waitForSelector('#f-instalar'); await pede(g, 'instalar', { bar: 'Bar', nome: 'Zé', pin: '1234', exemplos: true });
     A.match((await pede(g, 'procurarAtualizacao')).erro, /internet/);
-    publica('0.3.0', f => troca(path.join(f, 'ui/telas.js'), "['vender', 'Vender'", "['vender', 'Venda nova'"));
-    const p = path.join(web, 'atualizacao-0.3.0.caixa'), bom = fs.readFileSync(p), ruim = Buffer.from(bom); ruim[ruim.length - 9] ^= 1; fs.writeFileSync(p, ruim); A.ok((await pede(g, 'procurarAtualizacao')).erro); // corrompido
+    publica('0.9.0', f => troca(path.join(f, 'ui/telas.js'), "['vender', 'Vender'", "['vender', 'Venda nova'"));
+    const p = path.join(web, 'atualizacao-0.9.0.caixa'), bom = fs.readFileSync(p), ruim = Buffer.from(bom); ruim[ruim.length - 9] ^= 1; fs.writeFileSync(p, ruim); A.ok((await pede(g, 'procurarAtualizacao')).erro); // corrompido
     const fj = path.join(web, 'atualizacao.json'), ficha = JSON.parse(fs.readFileSync(fj)); fs.writeFileSync(fj, JSON.stringify({ ...ficha, assinatura: crypto.sign(null, Buffer.from(ficha.dados), par().privateKey).toString('base64') })); A.ok((await pede(g, 'procurarAtualizacao')).erro); // assinado por outro
     A.ok(!fs.existsSync(path.join(pasta, 'versoes/atual.json'))); fs.writeFileSync(p, bom); fs.writeFileSync(fj, JSON.stringify(ficha));
     A.equal((await pede(g, 'procurarAtualizacao')).ok.tipo, 'pronta'); await g.reload(); await g.waitForSelector('text=Atualização pronta'); await a.close();
     const entra = async g => { await g.locator('.pessoas button').first().click(); await g.keyboard.type('1234'); await g.keyboard.press('Enter'); await g.waitForSelector('#lado nav'); return (await pede(g, 'estado')).ok; };
-    [a, g] = await liga(); let e = await entra(g); A.equal(e.versao, '0.3.0'); A.equal(e.prods.length, 25); await g.waitForSelector('text=Venda nova'); A.ok(!fs.existsSync(path.join(pasta, 'versoes/tentando.json')));
-    publica('0.4.0', f => fs.writeFileSync(path.join(f, 'principal.js'), 'process.exit(7)')); A.equal((await pede(g, 'procurarAtualizacao')).ok.versao, '0.4.0'); await a.close();
+    [a, g] = await liga(); let e = await entra(g); A.equal(e.versao, '0.9.0'); A.equal(e.prods.length, 25); await g.waitForSelector('text=Venda nova'); A.ok(!fs.existsSync(path.join(pasta, 'versoes/tentando.json')));
+    publica('0.9.1', f => fs.writeFileSync(path.join(f, 'principal.js'), 'process.exit(7)')); A.equal((await pede(g, 'procurarAtualizacao')).ok.versao, '0.9.1'); await a.close();
     for (let i = 0; i < 2; i++) { limpa(); A.equal(spawnSync(require('electron'), ['--no-sandbox', prog], { env, timeout: 15000 }).status, 7); }
-    [a, g] = await liga(); e = await entra(g); A.equal(e.versao, '0.3.0'); A.equal((await pede(g, 'procurarAtualizacao')).ok.tipo, 'nada'); await a.close();
+    [a, g] = await liga(); e = await entra(g); A.equal(e.versao, '0.9.0'); A.equal((await pede(g, 'procurarAtualizacao')).ok.tipo, 'nada'); await a.close();
     console.log('Atualização testada: instala, recusa pacote falso e volta atrás se falhar'); process.exit(0);
   } catch (e) { console.error(e); process.exit(1); }
 });

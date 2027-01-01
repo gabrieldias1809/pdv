@@ -1,23 +1,26 @@
 {
   "name": "caixa-do-bar",
   "productName": "Caixa do Bar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Caixa (PDV) para bar, funciona sem internet",
   "main": "src/inicio.js",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node testes/banco.test.js && node testes/tela.test.js && node testes/atualizacao.test.js"
+    "test": "node testes/banco.test.js && node testes/tela.test.js && node testes/atualizacao.test.js && node testes/celular.test.js"
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",
     "@fontsource/barlow": "^6.0.2",
     "@fontsource/barlow-semi-condensed": "^6.0.2",
     "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@noble/ciphers": "^2.5.0",
     "electron": "^45.8.3",
+    "esbuild": "^0.28.2",
     "lucide-static": "^1.98.0",
     "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
     "resedit": "^3.1.1"
   }
 }
