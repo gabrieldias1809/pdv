@@ -1,0 +1,260 @@
+{
+ "cats": [
+  "Cervejas",
+  "Combos",
+  "Bebidas",
+  "Porções"
+ ],
+ "prods": [
+  {
+   "id": 1,
+   "c": 0,
+   "n": "Skol 600 ml",
+   "p": 1100,
+   "k": 700,
+   "e": 48,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 2,
+   "c": 0,
+   "n": "Brahma 600 ml",
+   "p": 1100,
+   "k": 700,
+   "e": 42,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 3,
+   "c": 0,
+   "n": "Antarctica 600 ml",
+   "p": 1100,
+   "k": 700,
+   "e": 36,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 4,
+   "c": 0,
+   "n": "Original 600 ml",
+   "p": 1500,
+   "k": 950,
+   "e": 30,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 5,
+   "c": 0,
+   "n": "Heineken 600 ml",
+   "p": 1700,
+   "k": 1100,
+   "e": 24,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 6,
+   "c": 0,
+   "n": "Itaipava 600 ml",
+   "p": 900,
+   "k": 580,
+   "e": 9,
+   "m": 12,
+   "a": "garrafa"
+  },
+  {
+   "id": 7,
+   "c": 0,
+   "n": "Corona long neck",
+   "p": 1200,
+   "k": 720,
+   "e": 40,
+   "m": 12,
+   "a": "long"
+  },
+  {
+   "id": 8,
+   "c": 0,
+   "n": "Skol lata",
+   "p": 600,
+   "k": 330,
+   "e": 96,
+   "m": 24,
+   "a": "lata"
+  },
+  {
+   "id": 9,
+   "c": 0,
+   "n": "Brahma lata",
+   "p": 600,
+   "k": 340,
+   "e": 72,
+   "m": 24,
+   "a": "lata"
+  },
+  {
+   "id": 20,
+   "c": 1,
+   "n": "Balde 6 Skol lata",
+   "p": 3200,
+   "a": "balde",
+   "x": [
+    [
+     8,
+     6
+    ]
+   ]
+  },
+  {
+   "id": 21,
+   "c": 1,
+   "n": "Balde 5 Corona",
+   "p": 5400,
+   "a": "balde",
+   "x": [
+    [
+     7,
+     5
+    ]
+   ]
+  },
+  {
+   "id": 22,
+   "c": 1,
+   "n": "4 Skol 600 ml",
+   "p": 4000,
+   "a": "trio",
+   "x": [
+    [
+     1,
+     4
+    ]
+   ]
+  },
+  {
+   "id": 23,
+   "c": 1,
+   "n": "3 Original + calabresa",
+   "p": 7400,
+   "a": "trio",
+   "x": [
+    [
+     4,
+     3
+    ],
+    [
+     41,
+     1
+    ]
+   ]
+  },
+  {
+   "id": 30,
+   "c": 2,
+   "n": "Guaraná Antarctica lata",
+   "p": 600,
+   "k": 300,
+   "e": 36,
+   "m": 12,
+   "a": "lata"
+  },
+  {
+   "id": 31,
+   "c": 2,
+   "n": "Coca-Cola lata",
+   "p": 600,
+   "k": 330,
+   "e": 48,
+   "m": 12,
+   "a": "lata"
+  },
+  {
+   "id": 32,
+   "c": 2,
+   "n": "Água mineral",
+   "p": 400,
+   "k": 120,
+   "e": 30,
+   "m": 12,
+   "a": "agua"
+  },
+  {
+   "id": 33,
+   "c": 2,
+   "n": "Suco de laranja",
+   "p": 800,
+   "k": 300,
+   "a": "copo"
+  },
+  {
+   "id": 34,
+   "c": 2,
+   "n": "Caipirinha",
+   "p": 1600,
+   "k": 500,
+   "a": "caipi"
+  },
+  {
+   "id": 40,
+   "c": 3,
+   "n": "Batata frita",
+   "p": 2800,
+   "k": 900,
+   "a": "batata"
+  },
+  {
+   "id": 41,
+   "c": 3,
+   "n": "Calabresa acebolada",
+   "p": 3500,
+   "k": 1300,
+   "a": "calabresa"
+  },
+  {
+   "id": 42,
+   "c": 3,
+   "n": "Frango a passarinho",
+   "p": 4200,
+   "k": 1600,
+   "a": "frango"
+  },
+  {
+   "id": 43,
+   "c": 3,
+   "n": "Torresmo",
+   "p": 3000,
+   "k": 1000,
+   "a": "torresmo"
+  },
+  {
+   "id": 44,
+   "c": 3,
+   "n": "Pastel, 6 unidades",
+   "p": 3000,
+   "k": 950,
+   "a": "pastel"
+  },
+  {
+   "id": 45,
+   "c": 3,
+   "n": "Espetinho de carne",
+   "p": 1000,
+   "k": 400,
+   "e": 40,
+   "m": 10,
+   "a": "espeto"
+  },
+  {
+   "id": 46,
+   "c": 3,
+   "n": "Caldo de feijão",
+   "p": 1400,
+   "k": 400,
+   "a": "caldo"
+  }
+ ]
+}
