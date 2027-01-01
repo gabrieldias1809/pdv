@@ -5,6 +5,8 @@
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 
+const L = require('./licenca.js');
+
 // Erro que pode ser mostrado para quem está no caixa.
 class Aviso extends Error {}
 const exige = (ok, msg) => { if (!ok) throw new Aviso(msg); };
@@ -25,7 +27,7 @@ const noite = (t = Date.now()) => diaLocal(new Date(t - 6 * 36e5));
 const carimbo = () => { const d = new Date(); return diaLocal(d) + '_' + [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join('') + '_' + crypto.randomBytes(2).toString('hex'); };
 
 const MUDANCAS = ['001_inicial.sql'], VERSAO = MUDANCAS.length;
-const ADMIN = new Set(['painel', 'salvarProduto', 'salvarUsuario', 'salvarAparencia', 'cancelarVenda', 'recomecar', 'usuarios', 'ajustarEstoque', 'copiarPara', 'restaurar']);
+const ADMIN = new Set(['painel', 'salvarProduto', 'salvarUsuario', 'salvarAparencia', 'cancelarVenda', 'recomecar', 'usuarios', 'ajustarEstoque', 'copiarPara', 'restaurar', 'ativarLicenca', 'planilha']);
 const SEM_LOGIN = new Set(['estado', 'instalar', 'entrar', 'recuperarPin']);
 const PUBLICOS = new Set([...ADMIN, ...SEM_LOGIN, 'sair', 'abrirCaixa', 'fecharCaixa', 'movimentoCaixa', 'adicionar', 'tirar', 'limpar',
   'colocarNaMesa', 'servico', 'pagar', 'estornar', 'entradaEstoque']);
@@ -35,7 +37,7 @@ class Banco {
     this.pasta = pasta; this.arquivo = path.join(pasta, 'pdv.db');
     this.imagens = path.join(pasta, 'imagens'); this.backups = path.join(pasta, 'backups');
     for (const p of [pasta, this.imagens, this.backups]) fs.mkdirSync(p, { recursive: true });
-    this.usuario = null; this.erros = {}; this.abrir();
+    this.usuario = null; this.erros = {}; this.chaveLicenca = require('./chave-publica.js'); this.abrir(); this.preparaLicenca();
   }
   abrir(arq = this.arquivo) {
     this.db = new DatabaseSync(arq); this.cache = new Map();
@@ -79,7 +81,7 @@ class Banco {
       if (exemplos) this.exemplos(u);
       this.usuario = { id: u, nome, perfil: 'admin' };
     });
-    return { codigo: cod };
+    this.preparaLicenca(); return { codigo: cod };
   }
   exemplos(u) {
     const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'exemplos.json'), 'utf8'));
@@ -143,7 +145,7 @@ class Banco {
       return { id: p.id, cat: p.categoria_id, nome: p.nome, img: p.imagem, preco: p.preco_centavos, ...(this.usuario.perfil === 'admin' && { custo: p.custo }), saldo: saldo.has(p.id) ? saldo.get(p.id) : null, min: p.estoque_minimo, ativo: p.ativo, x: x.length ? x : null };
     });
     return {
-      ...base, turno: this.turno(), taxa: +this.cfg('taxa_servico_pct', 10),
+      ...base, turno: this.turno(), licenca: this.licenca(), taxa: +this.cfg('taxa_servico_pct', 10),
       cats: this.todos('SELECT id,nome FROM categorias ORDER BY ordem,id'), prods,
       mesas: this.todos('SELECT id,numero FROM mesas WHERE ativa=1 ORDER BY numero'),
       contas: this.todos("SELECT id FROM vendas WHERE status='aberta' ORDER BY id").map(v => this.conta(v.id)),
@@ -159,11 +161,50 @@ class Banco {
     };
   }
 
+  // ---------- licença ----------
+  agora() { return Date.now(); }
+  preparaLicenca() { // o teste começa na primeira abertura desta versão
+    if (!this.instalado()) return;
+    if (!this.cfg('instalacao')) this.poeCfg('instalacao', L.novoCodigo()); if (!L.ehDia(this.cfg('licenca_inicio'))) this.poeCfg('licenca_inicio', L.diaDe(this.agora()));
+  }
+  // Se voltarem o relógio do Windows, vale a última data que o programa viu.
+  relogio() {
+    const a = this.agora(), m = +this.cfg('relogio', 0) || 0; if (a > m + 36e5) this.poeCfg('relogio', a); return Math.max(a, m);
+  }
+  acertaRelogio(t) { if (t > Date.UTC(2026, 0) && t < Date.UTC(2100, 0)) this.poeCfg('relogio', Math.round(t)); } // hora confiável, vinda da internet
+  licenca() {
+    const codigo = this.cfg('instalacao'), d = L.abreLicenca(this.cfg('licenca'), this.chaveLicenca);
+    return { codigo, ...L.situacao({ licenca: d && d.codigo === codigo ? d : null, inicio: this.cfg('licenca_inicio'), agora: this.relogio() }) };
+  }
+  ativarLicenca(texto) {
+    const d = L.abreLicenca(texto, this.chaveLicenca); exige(d, 'Licença inválida. Copie o texto inteiro, sem mudar nada.');
+    exige(d.codigo === this.cfg('instalacao'), 'Esta licença é de outro caixa. Confira o código.');
+    const at = L.abreLicenca(this.cfg('licenca'), this.chaveLicenca); exige(!at || at.codigo !== d.codigo || d.emitida >= at.emitida, 'Você já usa uma licença mais nova que esta.');
+    this.junto(() => { this.poeCfg('licenca', String(texto).replace(/\s+/g, '')); this.poeCfg('relogio', Math.max(this.agora(), Date.parse(d.emitida + 'T12:00:00Z'))); }); // corrige um relógio que já esteve adiantado
+    return this.licenca();
+  }
+  // Lista baixada da internet: { "CODIGO": "licença" }. Só troca se for válida e mais nova.
+  licencaDaLista(lista) {
+    if (!this.instalado()) return false; const c = this.cfg('instalacao'), txt = lista && Object.hasOwn(lista, c) ? lista[c] : null, d = L.abreLicenca(txt, this.chaveLicenca), at = L.abreLicenca(this.cfg('licenca'), this.chaveLicenca);
+    if (!d || d.codigo !== c || String(txt).replace(/\s+/g, '') === this.cfg('licenca') || (at && at.codigo === c && d.emitida < at.emitida)) return false; this.poeCfg('licenca', String(txt).replace(/\s+/g, '')); return true;
+  }
+  // Nunca trava no meio da noite: o caixa que já estava aberto vende até fechar.
+  // Bloqueado, ainda dá para receber as contas abertas, ver os números e tirar cópia dos dados.
+  podeVender(t) { if (this.licenca().fase !== 'bloqueada') return; exige(this.cfg('turno_so_receber') !== String(t.id) && t.data_movimento === noite(this.agora()), 'A licença venceu. Só dá para receber as contas abertas.'); }
+  planilha() { // todas as vendas, para abrir no Excel
+    const q = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }, v = c => (c / 100).toFixed(2).replace('.', ',');
+    const ls = this.todos(`SELECT datetime(v.finalizada_em,'localtime') quando, v.id, m.numero mesa, v.status, i.nome_produto nome, i.quantidade q, i.preco_unit_centavos preco, i.custo_unit_centavos custo,
+        (SELECT group_concat(DISTINCT g.forma) FROM pagamentos g WHERE g.venda_id=v.id) formas FROM vendas v JOIN venda_itens i ON i.venda_id=v.id AND i.cancelado_em IS NULL LEFT JOIN mesas m ON m.id=v.mesa_id
+      WHERE v.status='paga' OR (v.status='cancelada' AND EXISTS(SELECT 1 FROM pagamentos g WHERE g.venda_id=v.id)) ORDER BY v.id, i.id`);
+    return '\ufeff' + [['Data', 'Venda', 'Onde', 'Situação', 'Produto', 'Quantidade', 'Preço', 'Total', 'Custo', 'Pagamento'].map(q).join(';'), ...ls.map(l => [q(l.quando), l.id, q(l.mesa ? 'Mesa ' + l.mesa : 'Balcão'), q(l.status), q(l.nome), l.q, v(l.preco), v(l.preco * l.q), v(l.custo * l.q), q(l.formas)].join(';'))].join('\r\n') + '\r\n';
+  }
+
   // ---------- caixa ----------
   comTurno() { const t = this.turno(); exige(t, 'Abra o caixa primeiro.'); return t; }
   abrirCaixa(fundo) {
     inteiro(fundo, 0, MAX, 'Troco inicial'); exige(!this.turno(), 'O caixa já está aberto.');
-    this.roda('INSERT INTO turnos(data_movimento,aberto_por,fundo_centavos) VALUES(?,?,?)', noite(), this.usuario.id, fundo);
+    const so = this.licenca().fase === 'bloqueada'; exige(!so || this.um("SELECT 1 x FROM vendas WHERE status='aberta'"), 'A licença venceu. O dono precisa renovar em Gestão, Ajustes.');
+    this.roda('INSERT INTO turnos(data_movimento,aberto_por,fundo_centavos) VALUES(?,?,?)', noite(this.agora()), this.usuario.id, fundo); if (so) this.poeCfg('turno_so_receber', this.turno().id);
   }
   fecharCaixa(contado) {
     const t = this.comTurno(); inteiro(contado, 0, MAX, 'Valor contado');
@@ -187,7 +228,7 @@ class Banco {
   calcServico(v) { return Math.round((v.total - v.servico) * +this.cfg('taxa_servico_pct', 10) / 100); }
   // venda nula = começa uma conta nova (no balcão ou na mesa)
   adicionar(venda, mesa, prod) {
-    this.comTurno(); const p = this.um('SELECT ativo FROM produtos WHERE id=?', inteiro(prod, 1, 1e9, 'Produto')); exige(p?.ativo, 'Este produto está desativado.');
+    this.podeVender(this.comTurno()); const p = this.um('SELECT ativo FROM produtos WHERE id=?', inteiro(prod, 1, 1e9, 'Produto')); exige(p?.ativo, 'Este produto está desativado.');
     return this.junto(() => {
       if (venda) this.aberta(venda);
       else {
@@ -332,7 +373,11 @@ class Banco {
     try { const t = new DatabaseSync(arq, { readOnly: true }); const v = t.prepare('PRAGMA user_version').get().user_version;
       ok = v >= 1 && v <= VERSAO && t.prepare('PRAGMA integrity_check').get().integrity_check === 'ok' && !!t.prepare("SELECT 1 x FROM usuarios WHERE perfil='admin'").get(); t.close(); } catch { /* não é um banco nosso */ }
     exige(ok, 'Este arquivo não é um backup válido do programa.');
+    const lic = () => ['instalacao', 'licenca', 'licenca_inicio'].map(k => this.cfg(k)), de = this.instalado() ? lic() : null;
     this.backup(); const novo = this.arquivo + '.novo'; fs.rmSync(novo, { force: true }); fs.copyFileSync(arq, novo); this.troca(novo);
+    // A cópia pode trazer uma licença mais velha, ou a de outro computador: fica a que dura mais.
+    const ate = ([c, l, i]) => { const d = L.abreLicenca(l, this.chaveLicenca); return d && d.codigo === c ? '1' + (d.validade ?? '9999') : '0' + (c && i ? '9' + i.replace(/\d/g, n => 9 - n) : ''); }, da = lic();
+    if (de && ate(de) > ate(da)) this.junto(() => { ['instalacao', 'licenca', 'licenca_inicio'].forEach((k, n) => { if (de[n] == null) this.roda('DELETE FROM configuracoes WHERE chave=?', k); else this.poeCfg(k, de[n]); }); }); this.preparaLicenca();
     const im = path.join(path.dirname(arq), 'imagens'); if (fs.existsSync(im) && path.resolve(im) !== path.resolve(this.imagens)) fs.cpSync(im, this.imagens, { recursive: true });
     this.usuario = null;
   }

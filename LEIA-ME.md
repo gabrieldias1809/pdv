@@ -36,12 +36,12 @@ Desinstalar o programa não apaga essa pasta.
 
        node construir/publicar.mjs caminho/chave-de-atualizacao.pem "O que mudou nesta versão"
 
-3. No GitHub, crie uma Release com a tag `v0.3.0` e anexe os dois arquivos de `saida/publicar`.
+3. No GitHub, no repositório público `pdv-atualizacoes`, crie uma Release com a tag `v0.3.0` e anexe os dois arquivos de `saida/publicar`.
 
 Os caixas com internet baixam sozinhos e usam a versão nova na próxima vez que abrirem. Sem internet,
 leve o arquivo `.caixa` no pendrive: Gestão, Ajustes, "Atualizar por um arquivo".
 
-- O endereço das atualizações está em `src/atualizar.js` e precisa ser público para funcionar.
+- Os endereços das atualizações estão em `src/atualizar.js`. O programa tenta primeiro `pdv-atualizacoes` e depois `pdv`. Pelo menos um precisa ser público.
 - A chave secreta nunca entra no repositório. Sem ela, os caixas instalados recusam qualquer atualização.
 - Mudou o banco? Crie `src/sql/002_....sql`, acrescente em `MUDANCAS` (`src/banco.js`) e termine o arquivo com `PRAGMA user_version = 2;`.
 - Mudou o `inicio.js` ou a versão principal do Electron? Aí precisa do instalador completo.
@@ -51,3 +51,11 @@ O próprio programa abre uma página na rede do bar (porta 8737). Vem desligado.
 secreta que o celular nunca envia pela rede, e tudo que passa é cifrado com ela. O painel só lê: não existe
 ação que grave alguma coisa. O QR code guarda o endereço do computador na rede; se ele mudar, é só ler de novo.
 Para rodar `testes/celular.test.js`, informe o caminho de um Chromium na variável `CHROMIUM`.
+
+## Licenças
+- Cada caixa tem um código, em Gestão, Ajustes, Licença. Sem licença, ele funciona 30 dias como teste.
+- `node gerador/montar.mjs` cria o `Gerador de licencas.html`, que assina licenças com a chave secreta, sem internet.
+- O programa avisa 7 dias antes de vencer e dá 7 dias de tolerância. Depois, não abre vendas novas. O caixa que
+  já estava aberto naquela noite vende até fechar, e o dono continua vendo os números e tirando cópia dos dados.
+- Opcional: um `licencas.json` na raiz do `pdv-atualizacoes` (ramo `main`) renova os caixas pela internet.
+- As regras estão em `src/licenca.js` e na parte "licença" de `src/banco.js`.

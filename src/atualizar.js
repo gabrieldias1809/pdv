@@ -4,7 +4,10 @@
 const { app, net } = require('electron');
 const fs = require('original-fs'), path = require('node:path');
 const { compara, confereFicha, abrePacote } = require('./pacote.js'), CHAVE = require('./chave-publica.js');
-const ENDERECO = (!app.isPackaged && process.env.PDV_ATUALIZACAO) || 'https://github.com/gabrieldias1809/pdv/releases/latest/download/';
+const TESTE = !app.isPackaged && process.env.PDV_ATUALIZACAO;
+// O primeiro é só para atualizações e fica público. O segundo é o do código, que pode ser fechado.
+const ENDERECOS = TESTE ? [TESTE] : ['https://github.com/gabrieldias1809/pdv-atualizacoes/releases/latest/download/', 'https://github.com/gabrieldias1809/pdv/releases/latest/download/'];
+const LICENCAS = TESTE ? TESTE + 'licencas.json' : 'https://raw.githubusercontent.com/gabrieldias1809/pdv-atualizacoes/main/licencas.json';
 const LIMITE = 40e6, { versao: RODANDO, base: BASE, pasta } = global.PDV;
 const le = a => { try { return JSON.parse(fs.readFileSync(path.join(pasta, a), 'utf8')); } catch { return null; } };
 let situacao = { tipo: 'nada' }, ocupado = null;
@@ -21,17 +24,20 @@ function instala(buf) {
   const fica = new Set([dados.versao, RODANDO].map(v => v + '.asar')); for (const f of fs.readdirSync(pasta)) if (f.endsWith('.asar') && !fica.has(f)) fs.rmSync(path.join(pasta, f), { force: true });
   return 'nova';
 }
-async function baixa(nome, max) {
-  const r = await net.fetch(ENDERECO + nome, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error('resposta ' + r.status);
+async function baixa(url, max, hora) {
+  const r = await net.fetch(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error('resposta ' + r.status); hora?.(Date.parse(r.headers.get('date')));
   const ps = []; let n = 0; for await (const p of r.body) { n += p.length; if (n > max) throw new Error('arquivo grande demais'); ps.push(p); } return Buffer.concat(ps);
 }
 async function busca() {
-  const d = confereFicha(JSON.parse((await baixa('atualizacao.json', 65536)).toString('utf8')), CHAVE), a = avalia(d), g = guardada();
+  let d, onde, erro; for (onde of ENDERECOS) { try { d = confereFicha(JSON.parse((await baixa(onde + 'atualizacao.json', 65536)).toString('utf8')), CHAVE); break; } catch (e) { erro = e; } }
+  if (!d) throw erro; const a = avalia(d), g = guardada();
   if (g && compara(g.versao, d.versao) >= 0) return pronta(g);
   if (a === 'velha') return (situacao = { tipo: 'nada' }); if (a === 'instalador') return (situacao = { tipo: 'instalador', versao: d.versao });
-  instala(await baixa('atualizacao-' + d.versao + '.caixa', LIMITE)); return situacao;
+  instala(await baixa(onde + 'atualizacao-' + d.versao + '.caixa', LIMITE)); return situacao;
 }
 const procurar = () => (ocupado ??= busca().finally(() => { ocupado = null; }));
+// Baixa a lista inteira e procura a sua aqui dentro: o servidor não fica sabendo qual é o bar.
+async function licencas(hora) { return JSON.parse((await baixa(LICENCAS, 2e6, hora)).toString('utf8')); }
 function porArquivo(arq) { if (fs.statSync(arq).size > LIMITE) throw new Error('grande demais'); return instala(fs.readFileSync(arq)); }
 const g0 = guardada(); if (g0) pronta(g0);
-module.exports = { procurar, porArquivo, situacao: () => situacao };
+module.exports = { licencas, procurar, porArquivo, situacao: () => situacao };

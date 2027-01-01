@@ -1,6 +1,6 @@
 // Processo principal: cria a janela, guarda o banco e atende os pedidos da tela.
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session, clipboard } = require('electron');
 const fs = require('node:fs'), path = require('node:path');
 const { Banco, Aviso } = require('./banco.js'), atualizar = require('./atualizar.js'), { Celular } = require('./celular.js');
 
@@ -41,10 +41,18 @@ function inicia() {
   janela.webContents.on('before-input-event', (_e, t) => { if (t.type === 'keyDown' && t.key === 'F11') janela.setFullScreen(!janela.isFullScreen()); });
   janela.once('ready-to-show', () => { janela.maximize(); janela.show(); });
   janela.loadURL(ORIGEM + '/index.html');
-  const olha = () => atualizar.procurar().catch(() => { /* sem internet: tenta mais tarde */ }); setTimeout(olha, 8000); setInterval(olha, 4 * 36e5);
+  const olha = () => atualizar.procurar().catch(() => { /* sem internet: tenta mais tarde */ }); const tudo = () => { olha(); renova().catch(() => {}); }; setTimeout(tudo, 8000); setInterval(tudo, 4 * 36e5);
 }
 
+const renova = async () => banco.licencaDaLista(await atualizar.licencas(t => banco.acertaRelogio(t))); // licença renovada pela internet
 const especiais = {
+  async buscarLicenca() { banco.chamar('usuarios'); try { await renova(); } catch (e) { registra(e); throw new Aviso('Não achei uma licença na internet. Cole o texto que você recebeu.'); } return banco.licenca(); },
+  async copiarCodigo() { banco.chamar('usuarios'); clipboard.writeText(banco.licenca().codigo); return true; },
+  async colar() { banco.chamar('usuarios'); return clipboard.readText().slice(0, 2000); },
+  async planilha() {
+    const txt = banco.chamar('planilha'), r = await dialog.showSaveDialog(janela, { title: 'Salvar vendas em planilha', defaultPath: 'vendas.csv', filters: [{ name: 'Planilha', extensions: ['csv'] }] });
+    if (r.canceled) return null; fs.writeFileSync(r.filePath, txt); return r.filePath;
+  },
   async celular(acao) { // ver, ligar, desligar ou trocar o QR code
     banco.chamar('usuarios'); if (acao === 'ligar') await celular.ligar(); if (acao === 'desligar') await celular.desligar(); if (acao === 'trocar') celular.trocarChave();
     const s = celular.situacao(); if (acao === 'ligar' && !s.ligado) { registra('celular: ' + s.erro); throw new Aviso('Não consegui ligar o painel. Reinicie o computador e tente de novo.'); } return s;

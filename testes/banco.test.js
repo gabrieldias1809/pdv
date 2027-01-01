@@ -62,3 +62,20 @@ test('atualização do programa guarda cópia e mantém os dados', () => {
   const d = new Banco(b.pasta); A.equal(d.novaVersao('0.2.0'), true); A.equal(d.novaVersao('0.2.0'), false); A.equal(fs.readdirSync(d.backups).length, 1);
   C(d, 'entrar', 1, '1234'); A.equal(C(d, 'painel').vendas.length, 1); A.equal(C(d, 'estado').tema, 'auto');
 });
+test('licença: teste, ativação, aviso, tolerância e bloqueio', () => {
+  const X = require('node:crypto'), L = require('../src/licenca.js'), K = X.generateKeyPairSync('ed25519'), K2 = X.generateKeyPairSync('ed25519'), b = novo(), DIA = 864e5; b.chaveLicenca = K.publicKey;
+  let t = new Date(new Date().getFullYear() + 1, 2, 10, 20).getTime(); b.agora = () => t; b.poeCfg('licenca_inicio', L.diaDe(t)); const hoje = L.diaDe(t), lic = () => C(b, 'estado').licenca, cod = lic().codigo, faz = (validade, emitida = L.diaDe(t), codigo = cod, k = K) => L.fazLicenca({ codigo, validade, emitida }, k.privateKey);
+  A.match(cod, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); A.equal(lic().fase, 'teste'); A.equal(lic().dias, 30); A.equal(lic().avisa, false);
+  t += 23 * DIA; A.equal(lic().avisa, true); t += 7 * DIA; A.equal(lic().dias, 0); A.equal(lic().fase, 'teste'); t += DIA; A.equal(lic().fase, 'vencida'); C(b, 'abrirCaixa', 0);
+  const v = C(b, 'adicionar', null, 4, 1); t += 6 * DIA; A.equal(lic().fase, 'vencida'); C(b, 'fecharCaixa', 0); C(b, 'abrirCaixa', 0); C(b, 'adicionar', v, 4, 1);
+  t += 3 * 36e5; /* virou 23h */ b.poeCfg('licenca_inicio', L.soma(L.diaDe(t), -38)); A.equal(lic().fase, 'bloqueada'); C(b, 'adicionar', v, 4, 1); // não trava no meio da noite
+  t += 24 * 36e5; barra(() => C(b, 'adicionar', v, 4, 1), /venceu/); C(b, 'fecharCaixa', 0); C(b, 'abrirCaixa', 0); barra(() => C(b, 'adicionar', null, 5, 1), /venceu/); C(b, 'pagar', v, 'pix', 3300, null, 0); C(b, 'fecharCaixa', 0); barra(() => C(b, 'abrirCaixa', 0), /venceu/); // só recebe
+  A.equal(C(b, 'painel').vendas.length, 1); C(b, 'copiarPara', b.pasta); const csv = C(b, 'planilha'); A.match(csv, /Skol 600 ml";1;11,00;11,00/); // dono continua com os dados
+  for (const [x, re] of [['lixo', /inválida/], [faz('2099-01-01', undefined, cod, K2), /inválida/], [faz('2099-01-01', undefined, 'AAAA-BBBB'), /outro caixa/], [faz('2099-01-01').replace(/^./, 'f'), /inválida/]]) barra(() => C(b, 'ativarLicenca', x), re);
+  const mes = faz(L.soma(L.diaDe(t), 30)); A.equal(C(b, 'ativarLicenca', mes.slice(0, 40) + '\n ' + mes.slice(40)).fase, 'ativa'); C(b, 'abrirCaixa', 0); C(b, 'adicionar', null, null, 1);
+  t += 60 * DIA; A.equal(lic().fase, 'bloqueada'); t -= 50 * DIA; A.equal(lic().fase, 'bloqueada'); b.acertaRelogio(t); A.equal(lic().fase, 'ativa'); // voltar o relógio não adianta; a hora da internet corrige
+  A.equal(b.licencaDaLista({ [cod]: 'lixo' }), false); A.equal(b.licencaDaLista(null), false); const ano = faz(L.soma(L.diaDe(t), 365)); A.equal(b.licencaDaLista({ [cod]: ano }), true); A.equal(b.licencaDaLista({ [cod]: ano }), false); A.equal(lic().dias, 365); barra(() => C(b, 'ativarLicenca', mes), /mais nova/);
+  const d = C(b, 'copiarPara', b.pasta); C(b, 'ativarLicenca', faz(null)); A.equal(lic().fase, 'vitalicia'); C(b, 'restaurar', path.join(d, 'pdv.db')); C(b, 'entrar', 1, '1234'); A.equal(lic().fase, 'vitalicia'); A.equal(lic().codigo, cod); // cópia antiga não derruba a licença
+  const n = novo(); n.chaveLicenca = K.publicKey; C(b, 'limpar', C(b, 'estado').contas[0].id); C(b, 'fecharCaixa', 0); C(b, 'recomecar', false); A.equal(lic().fase, 'vitalicia'); const e = C(b, 'copiarPara', b.pasta); C(n, 'restaurar', path.join(e, 'pdv.db')); C(n, 'entrar', 1, '1234'); A.equal(C(n, 'estado').licenca.fase, 'vitalicia'); // computador novo leva a licença
+  op(b); barra(() => C(b, 'ativarLicenca', mes), /Só o dono/); barra(() => C(b, 'planilha'), /Só o dono/); barra(() => C(b, 'acertaRelogio', 1), /desconhecida/); barra(() => C(b, 'licencaDaLista', {}), /desconhecida/);
+});
